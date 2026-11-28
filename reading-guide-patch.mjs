@@ -4,7 +4,7 @@ function rep(s,n,v){if(!s.includes(n))throw Error('Reading guide anchor missing:
 w=rep(w,'async function handle(req,env,ctx)',await readFile('features/reading-guide-worker.js','utf8')+'\nasync function handle(req,env,ctx)');
 w=rep(w,' let researchMatch='," const rgMatch=path.match(/^\\/api\\/sources\\/([a-f0-9-]+)\\/reading-guides$/i);if(rgMatch)return readingGuide(req,env,rgMatch[1]);\n let researchMatch=");
 w=rep(w,'const out={mental_models:',"const hasGuides=await rgTable(env);const out={reading_guides:hasGuides?await rows(env.DB.prepare(\"SELECT * FROM reading_guides WHERE status='ready'\")):[],mental_models:");
-w=rep(w,'in a 100-140 word summary.','in a 220-300 word summary in 3–4 readable paragraphs. Define crucial terminology on first use and explain the mechanism with a source-supported example when available.');
+w=rep(w,'in a 100-140 word summary.','in a 220-300 word summary in 3–4 readable paragraphs. Define crucial terminology on first use and explain the mechanism with a source-supported example when available. For very short sources use proportionately shorter summaries rather than inventing detail.');
 w=rep(w,"version:'0.5.17'","version:'0.5.18'");
 a=rep(a,"<p>${esc(s.summary||'Analysis not available yet.')}","<p style=\"white-space:pre-wrap\">${esc(s.summary||'Analysis not available yet.')}");
 a+='\n'+await readFile('features/reading-guide-app.js','utf8');a=a.replaceAll('v0.5.17','v0.5.18');

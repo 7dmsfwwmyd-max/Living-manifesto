@@ -39,5 +39,6 @@ jobs:
             staging-models.png
             staging-reading-today.png
             staging-reading-article.png
+            staging-reading-guide.png
           include-hidden-files: true
           retention-days: 30

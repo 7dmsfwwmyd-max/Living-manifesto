@@ -343,7 +343,7 @@ test('Daily briefing UI: escapes untrusted titles and renders independent source
 test('Health readiness: exact built Git SHA is embedded in PUBLIC health, not private briefing payload',async()=>{
  const s=await setup();
  const health=await (await s.req('health')).json();
- assert.equal(health.version,'0.5.17');
+ assert.equal(health.version,'0.5.18');
  assert.match(health.commit,/^[0-9a-f]{40}$/);
  const result=await (await s.req('briefing')).json();
  assert.equal(result.version,'0.5.8');
@@ -681,4 +681,41 @@ test('Explore flow: focused views, retained drafts and concept deep links',async
  route({target:{closest:()=>({dataset:{evOpen:'concept-id'}})}});
  assert.equal(run('exploreUI.section'),'tools');assert.equal(run('exploreUI.tool'),'concepts');
  assert.ok(run('explore()').includes('data-ev-new'));assert.ok(!run('explore()').includes('kt-editor'));
+});
+
+const guideFixture={title:'Understanding several variables',explanation:'Source claim: several measured variables can be analysed together. '.repeat(6),example:'Hypothetical: compare height and weight together, specifying which outcomes and predictors the model uses.',cautions:'Association does not establish causation. Correlated predictors can make individual estimates unstable.',terms:[{term:'Covariance',definition:'How two quantities vary together.'}],next_questions:['How does covariance differ from correlation?']};
+test('Reading guides: auth, persistence, cache without AI, source preservation and export',async()=>{
+ const s=await setup(),{id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);let calls=0;s.env.CONVERTER.run=async()=>{calls++;return {response:guideFixture}};const path='sources/'+id+'/reading-guides';
+ assert.equal((await s.req(path,'POST',{mode:'guide'},{cookie:''})).status,401);
+ assert.equal((await s.req(path,'POST',{mode:'guide'},{Origin:'https://evil.example'})).status,403);
+ assert.deepEqual((await (await s.req(path)).json()).guides,[]);
+ const r=await s.req(path,'POST',{mode:'guide'});assert.equal(r.status,200);assert.equal((await r.json()).guide.content.title,guideFixture.title);
+ delete s.env.CONVERTER;assert.equal((await (await s.req(path,'POST',{mode:'guide'})).json()).cached,true);assert.equal(calls,1);
+ assert.equal((await (await s.req('export')).json()).reading_guides.length,1);
+ assert.equal((await (await s.req('sources/'+id)).json()).source.body,body);
+ await s.req('sources/'+id+'/trash','POST',{});assert.equal((await s.req(path)).status,404);assert.equal((await (await s.req('export')).json()).reading_guides.length,1);await s.req('sources/'+id+'/restore','POST',{});assert.equal((await (await s.req(path)).json()).guides.length,1);
+});
+test('Reading guides: validation, complete output, failures preserve previous explanations, changed text invalidates cache',async()=>{
+ const s=await setup(),{id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);const path='sources/'+id+'/reading-guides';
+ assert.equal((await s.req(path,'POST',{mode:'unknown',topic:'test'})).status,400);assert.equal((await s.req(path,'POST',{mode:'plain',topic:'x'.repeat(241)})).status,400);
+ s.env.CONVERTER.run=async()=>({response:guideFixture});assert.equal((await s.req(path,'POST',{mode:'guide'})).status,200);
+ s.env.CONVERTER.run=async()=>({response:{title:'Incomplete'}});assert.equal((await s.req(path,'POST',{mode:'plain',topic:'Covariance'})).status,503);assert.equal((await (await s.req(path)).json()).guides.length,1);
+ s.env.CONVERTER.run=async()=>({response:guideFixture});assert.equal((await s.req(path,'POST',{mode:'plain',topic:'Covariance'})).status,200);
+ s.env.DB.db.prepare('UPDATE sources SET body=? WHERE id=?').run(body+' Revised text.',id);assert.equal((await (await s.req(path)).json()).guides.length,0);assert.equal((await (await s.req('export')).json()).reading_guides.length,2);
+});
+test('Reading guides: atomic daily ceiling and duplicate request lease',async()=>{
+ const s=await setup(),{id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);const path='sources/'+id+'/reading-guides';let release,entered;const started=new Promise(r=>entered=r);let calls=0;
+ s.env.CONVERTER.run=async()=>{calls++;entered();return new Promise(r=>release=()=>r({response:guideFixture}))};
+ const pending=s.req(path,'POST',{mode:'guide'});await started;assert.equal((await s.req(path,'POST',{mode:'guide'})).status,409);release();assert.equal((await pending).status,200);assert.equal(calls,1);
+ s.env.CONVERTER.run=async()=>{calls++;return {response:guideFixture}};
+ const rs=await Promise.all(Array.from({length:10},(_,i)=>s.req(path,'POST',{mode:'plain',topic:'Question '+i})));assert.equal(rs.filter(r=>r.status===200).length,7);assert.equal(rs.filter(r=>r.status===429).length,3);assert.equal(calls,8);
+ assert.equal((await s.req(path,'POST',{mode:'guide'})).status,200);
+});
+test('Reading guide UI: escaped explanations, source-specific drafts, mode choices and no automatic generation',async()=>{
+ const app={innerHTML:''},requests=[];const document={getElementById:()=>app,addEventListener(){},querySelector:()=>null};
+ const context=vm.createContext({document,navigator:{},location:{protocol:'http:'},fetch:async(url,opts)=>{requests.push([url,opts?.method]);return new Response('',{status:401})},setTimeout:(fn,ms)=>setTimeout(fn,ms).unref(),clearTimeout,console,URL,localStorage:{getItem:()=>null}});
+ vm.runInContext(readFileSync('dist/app.js','utf8'),context);await new Promise(r=>setTimeout(r,10));
+ context.fixture={...guideFixture,title:'<img src=x onerror=alert(1)>'};
+ const html=vm.runInContext("rgState('a').items=[{id:'g',mode:'guide',content:fixture}];rgState('a').topic='Retained draft';readingGuideMarkup({id:'a',body:'x'.repeat(200)})",context);
+ assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));assert.ok(html.includes('Retained draft'));assert.ok(html.includes('Mathematics &amp; mechanics'));assert.ok(html.includes('Questions to explore next'));assert.equal(vm.runInContext("rgState('b').topic",context),'');assert.ok(requests.every(([,method])=>method!=='POST'));
 });

@@ -1,0 +1,27 @@
+name: Diagnose staging reading generation
+on:
+  push:
+    branches: [main]
+    paths: ['.github/workflows/reading-diagnostic.yml']
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  diagnose:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/setup-node@v4
+        with:
+          node-version: '22'
+      - name: Read synthetic staging status only
+        env:
+          CF_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CF_ACCOUNT: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}
+        run: |
+          node --input-type=module <<'JS'
+          import assert from 'node:assert/strict';
+          async function api(path,body){const r=await fetch('https://api.cloudflare.com/client/v4/accounts/'+process.env.CF_ACCOUNT+path,{method:body?'POST':'GET',headers:{Authorization:'Bearer '+process.env.CF_TOKEN,'Content-Type':'application/json'},body:body?JSON.stringify(body):undefined});const j=await r.json();assert.ok(j.success);return j.result}
+          const db=(await api('/d1/database')).find(d=>d.name==='living-manifesto-staging');assert.ok(db&&db.uuid!=='39259550-5d35-4d51-aaee-f203d33af1c9');
+          const rows=await api('/d1/database/'+db.uuid+'/query',{sql:"SELECT title,status,error,attempts,length(summary) AS summary_length FROM sources WHERE title LIKE 'Staging fuller summary %' ORDER BY created_at DESC LIMIT 4"});
+          console.log('SYNTHETIC_STATUS',JSON.stringify(rows[0].results));
+          JS

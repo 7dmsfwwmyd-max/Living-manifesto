@@ -1,8 +1,5 @@
 name: Diagnose staging reading generation
 on:
-  push:
-    branches: [main]
-    paths: ['.github/workflows/reading-diagnostic.yml']
   workflow_dispatch:
 permissions:
   contents: read

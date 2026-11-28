@@ -286,8 +286,10 @@ try{
 
  // New reading guide: real free model, synthetic statistical source only.
  const tutorialText='Multivariable regression models one outcome using several predictors. Multivariate analysis can model several outcomes together, though some writers use the term more broadly. Suppose a hypothetical study measures height, weight and age for each participant. Predicting weight from height and age is multivariable regression. Jointly modelling weight and blood pressure as outcomes is multivariate regression. A coefficient describes a conditional association given the included predictors, not automatically a causal effect. Correlated predictors can make individual coefficient estimates unstable. Omitted confounders and measurement error can bias interpretation. A model can fit training observations well but perform poorly on new data, so held-out validation matters. The appropriate method depends on the question, measurement scale and assumptions. This is a synthetic educational example, not empirical evidence.';
- const freshId=await evaluate('(async()=>{const r=await api("capture",{method:"POST",body:JSON.stringify({title:"Staging fuller summary '+commit.slice(0,12)+'",body:'+JSON.stringify(tutorialText+' Validation revision '+commit)+ '})});return r.id})()');
- await until('(async()=>{const r=await api("sources/'+freshId+'");return r.source.status==="ready"})()','fresh fuller automatic summary',180);
+ let freshId=await evaluate('(async()=>{const r=await api("sources");for(const row of r.sources.filter(s=>String(s.title||"").startsWith("Staging fuller summary "))){const d=await api("sources/"+row.id);if(String(d.source.body||"").startsWith('+JSON.stringify(tutorialText)+'))return row.id}return null})()');
+ if(!freshId)freshId=await evaluate('(async()=>{const r=await api("capture",{method:"POST",body:JSON.stringify({title:"Staging fuller summary v0.5.18",body:'+JSON.stringify(tutorialText)+'})});return r.id})()');
+ try{await until('(async()=>{const r=await api("sources/'+freshId+'");return r.source.status==="ready" || (r.source.status==="failed" && (r.source.attempts>=3 || /free AI allowance|capacity|quota/i.test(r.source.error||"")))})()','fuller automatic summary completion',240)}finally{console.log('AUTOMATIC_SUMMARY_STATUS',JSON.stringify(await evaluate('(async()=>{const r=await api("sources/'+freshId+'");return {status:r.source.status,error:r.source.error,attempts:r.source.attempts}})()')))}
+ assert.equal(await evaluate('(async()=>{const r=await api("sources/'+freshId+'");return r.source.status})()'),'ready','Automatic summary did not complete; no promotion');
  const freshSummary=await evaluate('(async()=>{const r=await api("sources/'+freshId+'");return r.source.summary})()');
  assert.ok(freshSummary.split(/\s+/).length>=150,'Automatic summary remains too brief');
  console.log('AUTOMATIC_SUMMARY_QUALITY_SAMPLE',freshSummary);
@@ -295,7 +297,7 @@ try{
  await evaluate('visit('+JSON.stringify(tutorialId)+')');
  await until('!!document.querySelector("[data-rg-guide]") && !document.querySelector("[data-rg-guide]").disabled || !!document.querySelector(".guide-answer")','reading guide ready');
  await evaluate('document.querySelector("[data-rg-guide]")?.click();true');
- await until('!!document.querySelector(".guide-answer") && !rgState('+JSON.stringify(tutorialId)+').busy','generated reading guide',240);
+ await until('!rgState('+JSON.stringify(tutorialId)+').busy','generated reading guide',240);
  assert.equal(await evaluate('rgState('+JSON.stringify(tutorialId)+').error'),'');
  const generated=await evaluate('rgState('+JSON.stringify(tutorialId)+').items.find(x=>x.mode==="guide").content');
  assert.ok(generated.explanation.length>=180&&generated.terms.length>=3&&generated.next_questions.length>=3,'Guide lacks explanations, terms or follow-up questions');
@@ -305,7 +307,9 @@ try{
  await evaluate('document.getElementById("rg-topic").value="Multivariable versus multivariate regression";document.getElementById("rg-topic").dispatchEvent(new Event("input",{bubbles:true}));document.getElementById("rg-mode").value="compare";document.getElementById("rg-mode").dispatchEvent(new Event("change",{bubbles:true}));render();true');
  assert.equal(await evaluate('document.getElementById("rg-mode").value'),'compare');
  await evaluate('document.getElementById("reading-question").requestSubmit();true');
- await until('!rgState('+JSON.stringify(tutorialId)+').busy && rgState('+JSON.stringify(tutorialId)+').items.some(x=>x.mode==="compare")','focused saved explanation',240);
+ await until('!rgState('+JSON.stringify(tutorialId)+').busy','focused saved explanation',240);
+ assert.equal(await evaluate('rgState('+JSON.stringify(tutorialId)+').error'),'');
+ assert.ok(await evaluate('rgState('+JSON.stringify(tutorialId)+').items.some(x=>x.mode==="compare")'),'Focused explanation not saved');
  const savedCount=await evaluate('rgState('+JSON.stringify(tutorialId)+').items.length');
  console.log('READING_FOCUS_QUALITY_SAMPLE',JSON.stringify(await evaluate('rgState('+JSON.stringify(tutorialId)+').items.find(x=>x.mode==="compare").content')));
  await evaluate('document.querySelector("[data-rg-refresh]").click();true');

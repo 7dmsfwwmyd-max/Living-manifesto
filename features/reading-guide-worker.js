@@ -4,7 +4,7 @@ async function rgTable(env){return !!await env.DB.prepare("SELECT name FROM sqli
 async function readingGuide(req,env,id){
  const s=await env.DB.prepare('SELECT id,title,body,retrieval FROM active_sources WHERE id=?').bind(id).first();if(!s)return failure('Source not found or in Trash',404);
  const revision=await digest(String(s.body||''));
- if(req.method==='GET')return json({guides:await rgTable(env)?(await rows(env.DB.prepare("SELECT * FROM reading_guides WHERE source_id=? AND revision=? AND status='ready' ORDER BY updated_at DESC LIMIT 80").bind(id,revision))).map(r=>({...r,content:JSON.parse(r.content)})):[]});
+ if(req.method==='GET')return json({guides:await rgTable(env)?(await rows(env.DB.prepare("SELECT * FROM reading_guides WHERE source_id=? AND revision=? AND status='ready' ORDER BY (mode='guide') DESC,updated_at DESC LIMIT 80").bind(id,revision))).map(r=>({...r,content:JSON.parse(r.content)})):[]});
  if(req.method!=='POST')return failure('Method not allowed',405);
  const p=await payload(req,3000),mode=p.mode||'guide',topic=mode==='guide'?'':String(p.topic||'').replace(/\s+/g,' ').trim();
  if(!Object.hasOwn(RG_MODES,mode)|| (mode!=='guide'&&(topic.length<2||topic.length>240)))return failure('Choose an explanation style and enter a term or question (2–240 characters).',400);

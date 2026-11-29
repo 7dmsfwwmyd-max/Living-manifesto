@@ -5,6 +5,15 @@ w=rep(w,'async function handle(req,env,ctx)',await readFile('features/reading-gu
 w=rep(w,' let researchMatch='," const rgMatch=path.match(/^\\/api\\/sources\\/([a-f0-9-]+)\\/reading-guides$/i);if(rgMatch)return readingGuide(req,env,rgMatch[1]);\n let researchMatch=");
 w=rep(w,'const out={mental_models:',"const hasGuides=await rgTable(env);const out={reading_guides:hasGuides?await rows(env.DB.prepare(\"SELECT * FROM reading_guides WHERE status='ready'\")):[],mental_models:");
 w=rep(w,'in a 100-140 word summary.','in a 220-300 word summary in 3–4 readable paragraphs. Define crucial terminology on first use and explain the mechanism with a source-supported example when available. For very short sources use proportionately shorter summaries rather than inventing detail.');
+// Ask for distinct explanatory paragraphs; retain legacy imported string summaries.
+w=rep(w,'SCHEMA.properties.learning_outputs=LE_SCHEMA;',`const RG_SUMMARY_FIELDS=['thesis','reasoning','evidence','limitations','implications'];
+SCHEMA.properties.summary={type:'object',required:RG_SUMMARY_FIELDS,properties:Object.fromEntries(RG_SUMMARY_FIELDS.map(k=>[k,{type:'string',description:'An explanatory paragraph specific to this source, not a list of topics.'}]))};
+function rgSummary(value){if(typeof value==='string')return value;if(!value||!RG_SUMMARY_FIELDS.every(k=>typeof value[k]==='string'&&value[k].trim()))return '';return RG_SUMMARY_FIELDS.map(k=>value[k].trim()).join('\\n\\n')}
+SCHEMA.properties.learning_outputs=LE_SCHEMA;`);
+w=rep(w,'within 2400 output tokens.','within 3400 output tokens.');
+w=rep(w,'max_tokens:2400,temperature:0.1','max_tokens:3400,temperature:0.1');
+w=rep(w,'in a 220-300 word summary in 3–4 readable paragraphs.','in the summary object: thesis (the precise central claim), reasoning (explain the mechanism step by step), evidence (what supports the claim and what is merely asserted), limitations (specific assumptions or counterexamples), implications (what follows, labelled as inference where needed). Write 2–3 explanatory sentences per field, about 220–350 words total for substantive sources. Do not write a topic inventory or say the text discusses or touches on.');
+w=w.replaceAll('clean(a.summary,4000)','clean(rgSummary(a.summary),8000)').replaceAll('!clean(a.summary)','!clean(rgSummary(a.summary))');
 w=rep(w,"version:'0.5.17'","version:'0.5.18'");
 a=rep(a,"<p>${esc(s.summary||'Analysis not available yet.')}","<p style=\"white-space:pre-wrap\">${esc(s.summary||'Analysis not available yet.')}");
 a+='\n'+await readFile('features/reading-guide-app.js','utf8');a=a.replaceAll('v0.5.17','v0.5.18');

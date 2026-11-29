@@ -43,7 +43,7 @@ const checks=[
  ['same-pass richer source prompt',worker.includes('step-by-step CAUSAL OR LOGICAL ARGUMENT')],
  ['same-budget long article sampling',worker.includes('function summaryInputText(original)')],
  ['deeper user-requested dossier prompt',worker.includes('two genuinely substantive intellectual connections')],
- ['unchanged 2400 output token cap',worker.includes('max_tokens:2400')],
+ ['bounded structured summary output',worker.includes('max_tokens:3400,temperature:0.1')&&worker.includes('function rgSummary(value)')],
  ['unchanged 3400 Deep Dive output token cap',worker.includes('max_tokens:3400')],
  ['existing article detail',app.includes('function detail()')]
 ];

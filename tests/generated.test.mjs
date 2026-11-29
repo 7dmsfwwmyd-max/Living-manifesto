@@ -367,7 +367,8 @@ test('Deeper summaries: same model invocation, bounded head-and-tail source cont
   assert.equal(raw.source_text_characters,long.trim().length,'Capture normalises surrounding whitespace before storing source text');
   assert.ok(raw.body.length<=10000,'No increase in source character budget');
   assert.ok(input.messages[0].content.includes('central')||input.messages[0].content.includes('CENTRAL THESIS'));
-  assert.equal(input.max_tokens,2400,'The same automatic output-token cap must be retained');
+  assert.equal(input.max_tokens,3400,'Structured summary output must remain bounded');
+  assert.deepEqual(input.response_format.json_schema.properties.summary.required,['thesis','reasoning','evidence','limitations','implications']);
   return {response:JSON.stringify({summary:'The central thesis is that evidence should be revisited. This source is partially sampled.',question:'Which evidence would change your mind?',disciplines:['Research'],ideas:[{statement:'Evidence strength matters for conclusions',mechanism:'Weigh the claim against independent observations',evidence:'The source asserts quality matters, but does not independently prove it',counterargument:'Alternative evidence may overturn the account',excerpt:long.slice(0,90),tags:['Evidence']}],proposed_principles:[],connections:[]})};
  };
  const id=(await (await s.req('capture','POST',{title:'Large source analysis',body:long})).json()).id;
@@ -718,4 +719,9 @@ test('Reading guide UI: escaped explanations, source-specific drafts, mode choic
  context.fixture={...guideFixture,title:'<img src=x onerror=alert(1)>'};
  const html=vm.runInContext("rgState('a').items=[{id:'g',mode:'guide',content:fixture}];rgState('a').topic='Retained draft';readingGuideMarkup({id:'a',body:'x'.repeat(200)})",context);
  assert.ok(html.includes('&lt;img'));assert.ok(!html.includes('<img'));assert.ok(html.includes('Retained draft'));assert.ok(html.includes('Mathematics &amp; mechanics'));assert.ok(html.includes('Questions to explore next'));assert.equal(vm.runInContext("rgState('b').topic",context),'');assert.ok(requests.every(([,method])=>method!=='POST'));
+});
+
+test('Structured summary: explanatory paragraphs are preserved and legacy imports still work',async()=>{
+ const s=await setup();const original=s.env.CONVERTER.run;s.env.CONVERTER.run=async(...args)=>{const r=await original(...args);const a=JSON.parse(r.response);a.summary={thesis:'The central claim.',reasoning:'A mechanism with a defined term.',evidence:'The supplied evidence.',limitations:'An alternative explanation.',implications:'A conditional inference.'};return {response:a}};
+ const {id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);const d=await (await s.req('sources/'+id)).json();assert.equal(d.source.status,'ready');assert.equal(d.source.summary,'The central claim.\n\nA mechanism with a defined term.\n\nThe supplied evidence.\n\nAn alternative explanation.\n\nA conditional inference.');
 });

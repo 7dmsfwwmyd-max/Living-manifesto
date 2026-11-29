@@ -725,3 +725,10 @@ test('Structured summary: explanatory paragraphs are preserved and legacy import
  const s=await setup();const original=s.env.CONVERTER.run;s.env.CONVERTER.run=async(...args)=>{const r=await original(...args);const a=JSON.parse(r.response);a.summary={thesis:'The central claim.',reasoning:'A mechanism with a defined term.',evidence:'The supplied evidence.',limitations:'An alternative explanation.',implications:'A conditional inference.'};return {response:a}};
  const {id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);const d=await (await s.req('sources/'+id)).json();assert.equal(d.source.status,'ready');assert.equal(d.source.summary,'The central claim.\n\nA mechanism with a defined term.\n\nThe supplied evidence.\n\nAn alternative explanation.\n\nA conditional inference.');
 });
+
+test('Reading guides: structured explanation preserves all five paragraphs',async()=>{
+ const s=await setup(),{id}=await (await s.req('capture','POST',{body})).json();await Promise.all(s.pending);
+ const sections={central_idea:'The central claim explained in detail.',reasoning:'The mechanism links predictors to outcomes through conditional association.',evidence:'The source offers an illustration, not an empirical experiment.',implications:'An inference can inform model selection when the assumptions hold.',limits:'Unmeasured confounding prevents a causal conclusion.'};
+ s.env.CONVERTER.run=async(model,input)=>{assert.deepEqual(input.response_format.json_schema.properties.explanation.required,Object.keys(sections));return {response:{...guideFixture,explanation:sections}}};
+ const r=await s.req('sources/'+id+'/reading-guides','POST',{mode:'guide'});assert.equal(r.status,200);assert.equal((await r.json()).guide.content.explanation,Object.values(sections).join('\n\n'));
+});

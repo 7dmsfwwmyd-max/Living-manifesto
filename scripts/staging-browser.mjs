@@ -289,14 +289,14 @@ try{
 
  // New reading guide: real free model, synthetic statistical source only.
 
- const tutorialId=await evaluate('(async()=>{const r=await api("analyse-file",{method:"POST",body:JSON.stringify({title:"Staging statistical learning guide",body:'+JSON.stringify(tutorialText)+',analysis:{summary:"A synthetic distinction between multiple predictors and multiple outcomes.",question:"What would support a causal interpretation?",disciplines:["Statistics"],ideas:[{statement:"Multivariable regression uses several predictors for one outcome.",mechanism:"Separate predictors estimate conditional associations.",evidence:"A synthetic definition and example.",counterargument:"Conditional association is not causation.",excerpt:"Multivariable regression models one outcome using several predictors.",tags:["Statistics"]}],proposed_principles:[],connections:[]}})});return r.id})()');
+ const tutorialId=await evaluate('(async()=>{const r=await api("analyse-file",{method:"POST",body:JSON.stringify({title:"Staging structured statistical guide",body:'+JSON.stringify(tutorialText)+',analysis:{summary:"A synthetic distinction between multiple predictors and multiple outcomes.",question:"What would support a causal interpretation?",disciplines:["Statistics"],ideas:[{statement:"Multivariable regression uses several predictors for one outcome.",mechanism:"Separate predictors estimate conditional associations.",evidence:"A synthetic definition and example.",counterargument:"Conditional association is not causation.",excerpt:"Multivariable regression models one outcome using several predictors.",tags:["Statistics"]}],proposed_principles:[],connections:[]}})});return r.id})()');
  await evaluate('visit('+JSON.stringify(tutorialId)+')');
  await until('!!document.querySelector("[data-rg-guide]") && !document.querySelector("[data-rg-guide]").disabled || !!document.querySelector(".guide-answer")','reading guide ready');
  await evaluate('document.querySelector("[data-rg-guide]")?.click();true');
  await until('!rgState('+JSON.stringify(tutorialId)+').busy','generated reading guide',240);
  assert.equal(await evaluate('rgState('+JSON.stringify(tutorialId)+').error'),'');
  const generated=await evaluate('rgState('+JSON.stringify(tutorialId)+').items.find(x=>x.mode==="guide").content');
- assert.ok(generated.explanation.length>=180&&generated.terms.length>=3&&generated.next_questions.length>=3,'Guide lacks explanations, terms or follow-up questions');
+ assert.ok(generated.explanation.split(/\s+/).length>=200&&generated.terms.length>=3&&generated.next_questions.length>=3,'Guide lacks explanations, terms or follow-up questions');
  console.log('READING_GUIDE_QUALITY_SAMPLE',JSON.stringify(generated));
  await evaluate('document.querySelector("[data-rg-topic]").click();true');
  assert.ok(await evaluate('document.getElementById("rg-topic").value.length>1'),'Term did not populate exploration form');
